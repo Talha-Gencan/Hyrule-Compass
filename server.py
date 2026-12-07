@@ -41,7 +41,7 @@ CONTENT_TYPES = {
     '.jpg': 'image/jpeg', '.ico': 'image/x-icon',
 }
 # Bump when build_mapdata's output changes: existing installs then rebuild the map data (not the tiles).
-DATA_VERSION = 7   # 3: outfits.json, 4: outfit pictures, 5: location kinds (place names), 6: Korok puzzle types, 7: DLC shrine and variant actor names
+DATA_VERSION = 8   # 8 (this fork): memories, Zora monuments, Tech Labs, Malanya, moving-light Korok loops, hidden quest goals; 3: outfits.json, 4: outfit pictures, 5: location kinds (place names), 6: Korok puzzle types, 7: DLC shrine and variant actor names
 
 
 def have_assets():
@@ -720,7 +720,7 @@ class State:
             traceback.print_exc()
 
     UI_PREFS = {'off', 'known', 'mode', 'layer', 'tab', 'slot', 'qmode', 'qtargets', 'qstarts', 'qopen', 'omode', 'oopen',
-                'mystery', 'updateSkip', 'live'}
+                'mystery', 'updateSkip', 'live', 'qhidden'}
 
     def set_prefs(self, values):
         """View settings of the page (legend, filters, layer, tab, ...), kept in config.json so they survive

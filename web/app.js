@@ -76,6 +76,15 @@ const CATS = [
   { key: 'armor_chest', data: 'armor_chests', label: t('cat.armor_chest'), icon: 'armor_chest', group: t('group.chests'), on: true },
   // ~1,300 chests: off unless asked for
   { key: 'treasure_chest', data: 'treasure_chests', label: t('cat.treasure_chest'), icon: 'treasure_chest', group: t('group.chests'), size: 20 },
+  // Places to use, not to find (from the game's map files, see MAP_EXTRAS): nothing to track, never a ? marker
+  { key: 'goddess_statue', data: 'goddess_statues', label: 'Goddess Statues', icon: 'goddess_statue', group: 'Services', track: false, service: true },
+  { key: 'stable', data: 'stables', label: 'Stables', icon: 'stable', group: 'Services', track: false, service: true },
+  { key: 'cooking_pot', data: 'cooking_pots', label: 'Cooking Pots', icon: 'cooking_pot', group: 'Services', size: 20, track: false, service: true },
+  { key: 'tech_lab', data: 'tech_labs', label: 'Ancient Tech Labs', icon: 'tech_lab', group: 'Services', track: false, service: true },
+  { key: 'horse_god', data: 'horse_gods', label: 'Malanya', icon: 'horse_god', group: 'Services', track: false, service: true },
+  // this fork's layers from the game files (fork_extras.py): recalled / read in the save
+  { key: 'memory', data: 'memories', label: 'Captured Memories', icon: 'memory', group: 'Memories & monuments', on: true },
+  { key: 'zora_monument', data: 'zora_monuments', label: 'Zora Stone Monuments', icon: 'zora_monument', group: 'Memories & monuments' },
 ];
 // Not a marker layer, but switched on and off in the legend the same way (its key in state.off): place names
 const NAMES = 'names';
@@ -142,6 +151,7 @@ const state = {
   qmode: store.get('qmode', 'active'),
   qtargets: store.get('qtargets', true),
   qstarts: store.get('qstarts', false),
+  qhidden: store.get('qhidden', false),
   // Spoiler-free: everything not found yet is a plain "?" (no type, name or Korok route), see render()
   mystery: store.get('mystery', false),
   quests: null,      // definitions from /data/quests.json
@@ -167,7 +177,7 @@ const fmtTime = s => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600)
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // ---------- map ----------
-const map = L.map('map', { crs: L.CRS.Simple, minZoom: -1.5, maxZoom: 3, zoomSnap: 0.25, attributionControl: false, zoomControl: true });
+const map = L.map('map', { crs: L.CRS.Simple, minZoom: -1.5, maxZoom: 4, zoomSnap: 0.25, attributionControl: false, zoomControl: true });
 const bounds = [[-SIZE, 0], [0, SIZE]];
 const overlays = {};
 // Map built from the game's own map tiles: 12 x 10 tiles of 1000 world units = 125 units in this 1500 px space,
@@ -210,7 +220,22 @@ async function setupBaseMaps() {
   } catch {}
   document.querySelectorAll('#layers img[data-icon]').forEach(img => { img.src = iconSrc(img.dataset.icon); });
 }
-const iconSrc = name => (state.gameIcons && state.gameIcons.has(name)
+// icons for the layers this app's own set has none for, drawn in the same style as icons/*.svg
+const svgIcon = (fill, glyph) => 'data:image/svg+xml;base64,' + btoa(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="${fill}" stroke="#141414" stroke-width="1.5"/><g fill="#fff8e6">${glyph}</g></svg>`);
+const EXTRA_ICONS = {
+  // an album photo with a mountain in it
+  memory: svgIcon('#b8893a', '<rect x="7" y="9" width="18" height="14" rx="1.5"/><path d="M9.5 20.5l4.5-6 3 4 2-2.5 3.5 4.5z" fill="#b8893a"/><circle cx="20.5" cy="13" r="1.6" fill="#b8893a"/>'),
+  // a stone tablet with lines of writing
+  zora_monument: svgIcon('#3f8f9e', '<path d="M9 25V11a7 7 0 0 1 14 0v14z"/><path d="M12 13h8M12 16.5h8M12 20h6" stroke="#3f8f9e" stroke-width="1.6" stroke-linecap="round"/>'),
+  // the Sheikah eye
+  tech_lab: svgIcon('#2f6db0', '<path d="M5 16c3-5 7-7 11-7s8 2 11 7c-3 5-7 7-11 7s-8-2-11-7z"/><circle cx="16" cy="16" r="3.6" fill="#2f6db0"/><path d="M16 23v4" stroke="#fff8e6" stroke-width="2"/>'),
+  // a horse's head
+  horse_god: svgIcon('#7c5aa6', '<path d="M11 25l1.5-7-3.5-1.5 2-5.5 5-4 2.5 1 4 6-2 1.5-3-2-1 4 2.5 7.5z"/>'),
+  goddess_statue: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGNpcmNsZSBjeD0iMTYiIGN5PSIxNiIgcj0iMTUiIGZpbGw9IiM1Zjg2YjgiIHN0cm9rZT0iIzE0MTQxNCIgc3Ryb2tlLXdpZHRoPSIxLjUiLz48ZyBmaWxsPSIjZmZmOGU2Ij48Y2lyY2xlIGN4PSIxNiIgY3k9IjguNSIgcj0iMyIvPjxwYXRoIGQ9Ik0xNiAxMmMtMyAwLTUgMi01LjUgNWwtMS41IDloMTRsLTEuNS05Yy0uNS0zLTIuNS01LTUuNS01eiIvPjxwYXRoIGQ9Ik05IDE0LjVjLTItMS41LTMuNS0zLjUtMy41LTYgMi41LjUgNC41IDIgNS41IDR6Ii8+PHBhdGggZD0iTTIzIDE0LjVjMi0xLjUgMy41LTMuNSAzLjUtNi0yLjUuNS00LjUgMi01LjUgNHoiLz48L2c+PC9zdmc+',
+  stable: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGNpcmNsZSBjeD0iMTYiIGN5PSIxNiIgcj0iMTUiIGZpbGw9IiM5YTc0NDIiIHN0cm9rZT0iIzE0MTQxNCIgc3Ryb2tlLXdpZHRoPSIxLjUiLz48ZyBmaWxsPSIjZmZmOGU2Ij48cGF0aCBkPSJNNS41IDE2IDE2IDdsMTAuNSA5aC0yLjV2OWgtMTV2LTl6Ii8+PHBhdGggZD0iTTEzIDI1di02YTMgMyAwIDAgMSA2IDB2NnoiIGZpbGw9IiM5YTc0NDIiLz48L2c+PC9zdmc+',
+  cooking_pot: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGNpcmNsZSBjeD0iMTYiIGN5PSIxNiIgcj0iMTUiIGZpbGw9IiNjNDZhMzIiIHN0cm9rZT0iIzE0MTQxNCIgc3Ryb2tlLXdpZHRoPSIxLjUiLz48ZyBmaWxsPSIjZmZmOGU2Ij48cGF0aCBkPSJNNyAxM2gxOGMwIDYtMy41IDEwLTkgMTBzLTktNC05LTEweiIvPjxyZWN0IHg9IjUiIHk9IjExIiB3aWR0aD0iMjIiIGhlaWdodD0iMi40IiByeD0iMS4yIi8+PHBhdGggZD0iTTEyIDkuNWMwLTIgMS41LTIgMS41LTRNMTYgOS41YzAtMiAxLjUtMiAxLjUtNE0yMCA5LjVjMC0yIDEuNS0yIDEuNS00IiBzdHJva2U9IiNmZmY4ZTYiIHN0cm9rZS13aWR0aD0iMS40IiBmaWxsPSJub25lIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L2c+PC9zdmc+',
+};
+const iconSrc = name => EXTRA_ICONS[name] || (state.gameIcons && state.gameIcons.has(name)
   ? `/assets/gameicons/${name}.png?v=${state.iconStamp}` : `/icons/${name}.svg`);
 map.fitBounds(bounds);
 map.setMaxBounds(L.latLngBounds(bounds).pad(0.2));
@@ -395,7 +420,9 @@ const SINGULAR = Object.fromEntries(['korok', 'hinox', 'talus', 'molduga', 'lyne
 // what "done" means, per layer (default: Done / Not yet)
 const DONE_WORDS = Object.fromEntries(['korok', 'tower', 'divine_beast', 'location', 'great_fairy', 'hinox', 'talus', 'molduga',
   'armor_chest', 'treasure_chest'].map(k => [k, [t(`done.${k}.yes`), t(`done.${k}.no`)]]));
+Object.assign(DONE_WORDS, { memory: ['Recalled', 'Not recalled yet'], zora_monument: ['Read', 'Not read yet'] });
 function objName(cat, o) {
+  if (o.number && (cat.key === 'memory' || cat.key === 'zora_monument')) return `${o.number}. ${o.display_name}`;
   if (o.drop) return SINGULAR[cat.key] || cat.label;   // chests: named by what's inside, in the popup
   if (o.display_name) return tData(o.display_name);
   const one = SINGULAR[cat.key] || cat.label;
@@ -408,14 +435,44 @@ const stackNote = o => o.drop ? o.display_name || o.drop : t('stack.height', { h
 function popupRows(cat, o, done, found) {
   const p = o.position;
   const [yes, no] = DONE_WORDS[cat.key] || [t('done.yes'), t('done.no')];
-  const status = cat.track === false
+  const status = cat.service ? ''
+    : cat.track === false
     ? `<div class="row">${esc(t('pop.lynel'))}</div>`
     : `<div class="row">${esc(t('pop.status'))} <span class="st ${done ? 'yes' : found ? 'found' : 'no'}">${esc(done ? yes : found ? t('pop.found') : no)}</span></div>`;
-  const extra = o.drop ? `<div class="row">${esc(t('pop.contains', { item: o.display_name || o.drop }))}</div>`
-    : o.subtitle ? `<div class="row"><i>${esc(o.subtitle)}</i></div>` : '';
+  const extra = (o.drop ? `<div class="row">${esc(t('pop.contains', { item: o.display_name || o.drop }))}</div>` : '')
+    + (o.subtitle ? `<div class="row"><i>${esc(o.subtitle)}</i></div>` : '')
+    + (o.hint ? `<div class="row"><i>${esc(o.hint)}</i></div>` : '')
+    + (o.photo != null ? `<div class="row"><img class="memphoto" src="/assets/memories/pict_${String(o.photo).padStart(3, '0')}.jpg?v=${state.tileStamp}" alt=""></div>` : '');
   return `<div class="row">${esc(cat.label)}</div>${extra}
     ${status}
     <div class="row">x ${Math.round(p.x)} · y ${Math.round(p.y)} · z ${Math.round(p.z)}</div>`;
+}
+
+// How each chest is hidden, what keeps some shrines hidden or sealed, the weapons on each Hinox's necklace, and the
+// Stables, Goddess Statues and cooking pots: read from the game's map files (the actors linked to each one, their
+// parameters, the save flags a shrine's entrance waits for). Keyed by the completion flag; positions as [x, y, z, ...].
+const CHEST_HINTS_TEXT = ["A dog knows where it is buried","Behind a cracked wall","Buried: pull it out with Magnesis","Frozen in ice","Locked until the camp is cleared","On top of the lookout tower","Under breakable rocks"];
+const CHEST_HINTS = {"2244991373":4,"3646608307":1,"4224632160":4,"425096536":3,"2660374300":3,"686100972":3,"2855345143":1,"2041387151":1,"1779696489":2,"1458448898":6,"1874567037":4,"2099750185":2,"2870727761":2,"539956684":2,"2510272983":2,"1972929003":4,"175369124":4,"2173140401":2,"736764447":4,"1397087310":2,"1789429521":2,"653783137":2,"2915568503":2,"1175424447":2,"1618553478":2,"1272688900":2,"2222255925":2,"2165764250":2,"2054097401":2,"3693301091":2,"1188448247":2,"436564500":2,"3167944229":2,"519155218":2,"1660352066":2,"2561097559":2,"918609434":2,"1905225330":2,"1883995837":2,"1740447537":2,"56158994":2,"2460452832":2,"1046399491":2,"661079288":2,"294693357":2,"1225115313":2,"1604665392":4,"4079347984":4,"4146331192":3,"1965817285":3,"372739339":2,"3206837016":2,"2420539152":2,"927390312":2,"3488488142":2,"2636933354":2,"2247554438":2,"1413575857":2,"3341408411":2,"2214014992":2,"210467097":2,"3275416476":2,"506725578":2,"285566773":2,"3932308978":2,"996886866":2,"3723067466":2,"2735204272":2,"590642181":2,"2749385318":2,"2201410151":2,"293577516":2,"3173002179":2,"3590883557":2,"1074862130":2,"1429800192":2,"2517189977":2,"1640230965":2,"3242482854":4,"892266927":4,"3997938524":4,"1456133897":1,"3920787245":1,"3759262360":1,"4192475758":2,"3025675448":2,"2022792439":2,"3750697928":2,"4225961789":2,"2156827635":2,"3985378118":2,"3412266353":2,"4087421280":2,"2313371166":2,"3268138448":3,"644000806":4,"3816512236":3,"3877632939":3,"2652719413":3,"672904267":1,"2841174982":2,"982095876":2,"2990539358":2,"4178216580":1,"944397985":4,"4150947630":4,"3295882543":2,"1280172911":2,"1771311218":2,"1102738639":2,"1174051398":2,"3110817522":2,"1919713342":2,"3269643264":2,"2960411651":2,"3022156977":2,"168344540":2,"1182223596":2,"3778409223":2,"3793800854":2,"3265470076":2,"1564786499":2,"4111096525":2,"2469810112":2,"1583371473":6,"567203360":2,"3878189482":3,"3539347077":2,"3608865597":2,"1570945887":2,"1952432590":2,"809414863":2,"157829684":2,"1708196217":2,"52424007":2,"38845697":2,"883733827":2,"2364265265":2,"2276604400":2,"4136580028":2,"4207864855":2,"3322632800":2,"3257162835":2,"2173290422":2,"3299264528":2,"1213511674":2,"998007408":2,"3570733670":2,"3715543254":2,"3671511389":2,"2251422581":2,"2803853575":2,"4188282775":2,"3441668687":2,"3590001384":2,"2294602024":2,"1774761002":2,"2337514034":2,"1845476836":2,"3106678968":2,"2712301349":2,"3483689514":2,"2617481657":2,"1433688558":4,"340128959":0,"358761567":2,"4013180008":2,"3105832481":2,"2339989797":2,"449994392":2,"2613492550":2,"871515004":2,"788639076":2,"3594627251":2,"4154909263":2,"2940038446":3,"2650382387":3,"3425774011":1,"2936826777":2,"2610811597":2,"4176887747":2,"159699268":2,"2908149375":1,"403814894":4,"169689484":3,"676876436":3,"898251556":3,"641517443":1,"3497705264":1,"2060941154":1,"347063033":2,"3289055559":2,"574684489":2,"3732669261":1,"1122210723":1,"3759889681":4,"1789239495":1,"1623992724":2,"755703781":2,"180322224":4,"238298664":6,"3141783711":2,"1204392267":1,"3472759384":2,"4016033311":6,"537238739":1,"3327603988":1,"690459961":2,"3293193306":2,"3804762598":2,"210935306":4,"843934582":2,"3946086543":2,"3287768304":2,"3057973963":2,"1313446494":2,"3160137947":2,"1728216834":2,"1282550574":2,"1583138460":4,"971236685":6,"1984056692":0,"2408334891":2,"944939831":2,"1096178185":2,"3746770439":2,"3127886880":2,"266141336":1,"2351117562":1,"1208325578":1,"1613442105":2,"3382678147":0,"1814714452":0,"1291786336":2,"1571859005":0,"1242518452":4,"832274906":2,"2830271236":4,"373328934":2,"1204749396":2,"1095285035":2,"1122024300":0,"65218965":1,"1946626289":4,"1652587563":4,"992812220":6,"939254154":4,"3885280931":2,"2715081966":2,"697661824":2,"3579528108":2,"3186906323":2,"2836752129":2,"903548949":2,"1045354023":1,"4091586406":2,"350835378":2,"2947334668":1,"3739475364":4,"2582576082":4,"1942813509":4,"1490936012":4,"2619153765":2,"1046109837":4,"4283196148":2,"2407510601":2,"3196835393":2,"2963142776":1,"3069276075":1,"3195015009":2,"327881550":2,"1428237084":4,"2696134504":2,"3964502216":2,"1841452697":2,"129959818":2,"1168543988":0,"3245763218":4,"3989738882":4,"1868555055":4,"735618614":1,"1751559684":4,"3895103065":2,"666041683":2,"4088398334":2,"4012637902":5,"94743202":5,"3074824687":2,"3492886733":0,"223101085":2,"498200618":0,"1400712566":4,"1483271728":2,"2512343077":2,"983599752":0,"1570214874":6,"85902241":1,"182439207":6,"1586136148":4,"598663391":4,"2961130182":1,"3281081990":2,"3595909324":2,"257183539":2,"1077082031":5,"966071301":5,"132558061":5,"3621871312":0,"2084870878":2,"1899667599":2,"1685563934":1,"2798950696":4,"1742299163":4,"3191092627":4,"986576753":2,"1147735227":4,"2967676338":6,"1576376520":4,"2380792165":6,"3281367146":6,"4263193710":1,"236556998":4,"3877652113":6,"938479812":4,"799351296":2,"787093963":0,"1206931098":4,"2240848201":2,"1757965552":2,"4084390104":2,"160182138":2,"3634842263":0,"3054787343":4,"2758454204":0,"1194414999":6,"1994102693":6,"2519658353":2,"4154439032":2,"101761388":4,"2257625004":6,"2616053240":4,"3226830309":1,"1674604447":1,"1012002335":2,"813055345":2,"4200353385":1,"3540464642":2,"122611328":0,"3054881171":4,"379255633":2,"206092112":2,"3022662153":2,"3104118677":0,"4234810740":2,"431001520":4,"4065985927":4,"3042381412":1,"3324684821":2,"3953116992":4,"3388297003":2,"1512767457":2,"1803206564":2,"3622345513":2,"1426834548":4,"1128829067":2};
+const SHRINE_HINTS = {"682688031":"Sealed until you finish: The Lost Pilgrimage","2171377605":"Appears after the shrine quest: The Ceremonial Song","1442939554":"Appears after the shrine quest: Trial of Second Sight","3894235659":"Appears after the shrine quest: Master of the Wind","3270667263":"Appears after the shrine quest: The Crowned Beast","1185742792":"Hidden until you uncover it","1897137073":"Sealed until you solve the spring nearby","12360969":"Appears after the shrine quest: Recital at Warbler's Nest","4185015638":"Appears after the shrine quest: The Ancient Rito Song","3923720252":"Appears after the shrine quest: The Cursed Statue","2996346736":"Appears after the shrine quest: Trial of Thunder","25098046":"Appears after the shrine quest: The Stolen Heirloom","3315576806":"Appears after the shrine quest: The Two Rings","2557978244":"Appears after the shrine quest: The Three Giant Brothers","3088049038":"Appears after the shrine quest: Stranded on Eventide","3056849809":"Appears after the shrine quest: Under a Red Moon","3689503422":"Appears after the shrine quest: A Fragmented Monument","4134250323":"Appears after the shrine quest: Cliffside Etchings","1987692456":"Sealed until you solve the spring nearby","3699678887":"Appears after the shrine quest: Test of Will","181164506":"Sealed in ice: melt it","1368129174":"Appears after the shrine quest: Sign of the Shadow","904346514":"Hidden until you uncover it","1064322924":"Appears after the shrine quest: Guardian Slideshow","4017133074":"Appears after the shrine quest: The Seven Heroines","644576813":"Appears after the shrine quest: Secret of the Snowy Peaks","554086964":"Appears after you defeat the Molduga","1745826544":"Sealed until you finish: The Perfect Drink","3210880919":"Appears after the shrine quest: The Undefeated Champ","1366050491":"Sealed until you finish: The Gut Check Challenge","2411143159":"Hidden until you uncover it","941458293":"Sealed until you solve the spring nearby","4172296033":"Appears after the shrine quest: Shrouded Shrine","3052755817":"Sealed until you finish: A Brother's Roast","520618598":"Sealed until you finish: The Test of Wood"};
+const HINOX_NECKLACES = {"1918493637":"Knight's Broadsword, Great Frostblade, Knight's Halberd","1888931412":"Royal Broadsword, Royal Bow, Soldier's Claymore","494219540":"Royal Broadsword, Royal Bow, Knight's Halberd","2899735353":"Traveler's Sword, Traveler's Bow, Soldier's Spear","3625309152":"Giant Boomerang, Flameblade, Knight's Halberd","54615756":"Giant Boomerang, Thunderspear, Knight's Broadsword","1329786124":"Traveler's Sword, Traveler's Bow, Knight's Halberd","1040261666":"Traveler's Sword, Traveler's Bow, Knight's Halberd","942329650":"Moonlight Scimitar, Soldier\u2019s Bow, Soldier's Spear","78071696":"Moonlight Scimitar, Great Thunderblade, Knight's Halberd","2726075961":"Traveler's Sword, Traveler's Bow, Knight's Claymore","140684444":"Traveler's Sword, Traveler's Bow, Soldier's Spear","85906988":"Royal Broadsword, Great Thunderblade, Royal Halberd","3149310269":"Knight's Broadsword, Knight's Bow","988782675":"Giant Boomerang, Flamespear, Knight's Broadsword","1507688503":"Soldier's Broadsword, Soldier\u2019s Bow, Soldier's Spear","679518904":"Soldier's Broadsword, Soldier\u2019s Bow, Soldier's Claymore","4001440551":"Giant Boomerang, Frostspear, Knight's Broadsword","3609344324":"Traveler's Sword, Traveler's Bow, Soldier's Claymore","2153574898":"Giant Boomerang, Thunderblade, Knight's Halberd","2757271489":"Knight's Broadsword, Knight's Bow, Knight's Halberd","57503303":"Royal Broadsword, Royal Bow, Soldier's Claymore","2546906721":"Knight's Broadsword, Knight's Bow, Knight's Claymore","1812663512":"Traveler's Sword, Traveler's Bow, Knight's Halberd","1223030688":"Knight's Broadsword, Knight's Bow, Knight's Halberd","3915384453":"Knight's Broadsword, Knight's Bow, Soldier's Claymore","4013402558":"Knight's Broadsword, Knight's Bow, Knight's Halberd","2374392696":"Traveler's Sword, Traveler's Bow, Traveler's Claymore","1268630106":"Dragonbone Boko Spear, Dragonbone Boko Club","623159863":"Spiked Boko Bat, Spiked Boko Bow","3541827809":"Knight's Halberd, Knight's Bow","3000404406":"Knight's Broadsword, Great Flameblade, Knight's Halberd","3906085158":"Traveler's Sword, Traveler's Bow, Knight's Claymore","1131766327":"Traveler's Sword, Traveler's Bow, Knight's Halberd","3120075864":"Knight's Broadsword, Knight's Bow, Soldier's Claymore","1048870366":"Traveler's Sword, Traveler's Bow, Traveler's Spear","1741794887":"Traveler's Sword, Traveler's Bow, Traveler's Claymore","531839701":"Giant Boomerang, Frostblade, Knight's Halberd","1136214603":"Royal Broadsword, Royal Bow, Knight's Halberd","3454343999":"Dragonbone Boko Club, Dragon Bone Boko Bow"};
+const MAP_EXTRAS = {
+  stables: [[2613.33,253.36,-1143.51,"Foothill Stable"],[1065.67,127.57,-1141.58,"Woodland Stable"],[-1654.88,339.29,-2572.16,"Snowfield Stable"],[-1559.37,212.32,-1799.05,"Serenne Stable"],[-3255.57,224.47,-1757.63,"Rito Stable"],[888.06,131.29,173.67,"Wetland Stable"],[-2931.57,274.78,-547.6,"Tabantha Bridge Stable"],[1761.31,115.57,1926.24,"Dueling Peaks Stable"],[339.23,115.31,1095.3,"Riverside Stable"],[-1449.49,137.75,1269.01,"Outskirt Stable"],[1552.02,166.02,3537.84,"Lakeside Stable"],[529.6,152.92,3450.88,"Highland Stable"],[-2803.81,134.95,2225.77,"Gerudo Canyon Stable"],[4227.58,231.44,-2749.13,"East Akkala Stable"],[3149.83,306.78,-1692.65,"South Akkala Stable"]],
+  goddess_statues: [[3316.89,256.04,-503.94,"Zora's Domain"],[1840.12,218.54,997.89,"Kakariko Village"],[3910.78,574.69,1328.3,"Spring of Wisdom"],[-3610.42,286.45,-1805.15,"Rito Village"],[3439.16,236.02,2098.46,"Hateno Village"],[-823.26,225.44,2031.48,"Temple of Time"],[874.84,125.34,2359.0,"Spring of Courage"],[2923.36,106.25,3444.56,"Lurelin Village"],[-3769.63,148.98,2944.35,"Gerudo Town"],[3760.55,111.16,-2679.37,"Spring of Power"],[1722.25,498.86,-2456.24,"Goron City"],[3966.27,233.84,-1611.22,"Tarrey Town"],[415.74,258.73,-2179.85,"Korok Forest"]],
+  cooking_pots: [[-4275.55,473.9,-3478.62],[-3567.68,247.66,-2257.15],[-3266.05,224.58,-1775.64],[-3113.95,30.74,-602.79],[-3278.02,129.01,2569.66],[-3747.68,150.81,3607.15],[-2913.39,274.74,-561.13],[-2043.2,395.88,299.7],[-2034.82,157.75,1870.99],[-2813.86,625.49,1558.21],[-2811.31,134.87,2239.89],[-2077.65,391.23,-2076.58],[-1540.9,212.22,-1794.44],[-1620.78,254.38,-853.1],[-1352.14,115.13,768.62],[-1461.76,252.84,1770.28],[-1035.5,251.35,2001.5],[-413.8,118.61,-754.63],[-78.5,133.95,-417.0],[-72.58,137.09,-982.68],[-153.58,210.72,-812.6],[-333.0,128.18,-443.0],[-330.55,192.35,-834.53],[-882.38,145.31,216.65],[-901.5,181.19,1678.0],[-956.54,238.26,1960.49],[-210.74,128.7,3486.39],[795.35,194.83,-1452.76],[977.21,190.78,-1390.18],[704.84,115.07,-74.87],[873.58,131.28,164.93],[621.49,153.74,79.81],[930.97,131.43,1944.04],[698.51,115.35,1745.03],[962.19,142.57,1626.74],[702.15,121.22,1891.65],[318.6,115.3,1099.87],[170.04,115.49,1547.72],[507.66,153.07,3453.87],[107.97,109.26,3816.8],[1710.05,500.9,-2408.52],[1652.27,489.92,-2461.24],[1653.77,430.17,-1964.32],[1039.32,127.57,-1137.81],[1041.57,122.01,286.46],[1463.96,116.34,1929.62],[1039.23,116.52,1887.94],[1364.21,325.59,1668.59],[1800.25,219.63,1012.57],[1784.5,115.93,1555.13],[1746.73,115.59,1944.97],[1573.26,165.96,3530.55],[2682.92,469.68,-3472.12],[2035.16,522.92,-2035.6],[2612.34,253.42,-1124.44],[2730.56,207.2,-230.26],[2191.13,119.69,-235.96],[2243.44,184.96,-30.17],[2000.1,117.0,-20.6],[2344.29,116.75,1846.99],[2668.51,245.07,2164.65],[2929.08,228.32,2501.44],[3332.7,520.12,-1481.1],[3219.03,333.08,95.02],[3333.19,235.33,2283.12],[3357.76,215.82,2095.69],[4476.28,139.85,3738.47],[-2949.0,677.58,-3144.72],[-3659.63,335.57,-3801.94],[-1663.08,339.2,-2555.2],[909.25,122.31,-1210.09],[2853.5,188.65,-23.0],[4322.45,158.88,609.57],[4509.16,156.5,225.87],[-1940.6,211.65,-1536.1],[-3573.35,246.01,-1496.24],[-1292.5,135.8,-518.5],[2071.17,121.86,1797.81],[-3623.59,290.57,-872.21],[288.12,115.04,1666.54],[4651.11,163.03,3740.15],[-2739.49,115.1,433.28],[-564.09,173.04,1592.09],[-117.68,127.15,1171.04],[-317.4,127.02,1286.31],[-1442.0,137.73,1254.0],[-1278.18,289.66,1673.19],[790.74,116.82,2672.01],[2896.54,112.44,3410.98],[-4398.61,625.02,713.74],[-804.5,193.24,2262.8],[-45.94,202.58,2984.11],[-3871.43,599.01,1174.69],[-3597.98,220.9,2037.7],[-4131.87,159.28,2592.84],[-4593.46,139.31,2653.0],[2714.73,344.78,-3344.73],[4248.03,231.44,-2749.17],[3055.35,382.41,-1133.65],[3145.79,306.77,-1672.57],[3981.65,233.41,-1599.11],[3946.69,233.67,-1603.18],[-1281.09,507.27,-3127.44]],
+};
+function addMapExtras(data) {
+  if (!data) return;
+  for (const key of ['treasure_chests', 'armor_chests'])
+    for (const c of data[key] || []) if (!c.subtitle && c.completion_hash in CHEST_HINTS) c.subtitle = CHEST_HINTS_TEXT[CHEST_HINTS[c.completion_hash]];
+  for (const s of data.shrines || []) if (s.completion_hash in SHRINE_HINTS) s.hint = SHRINE_HINTS[s.completion_hash];
+  for (const h of data.hinoxes || []) {
+    if (h.completion_hash in HINOX_NECKLACES) h.hint = 'Necklace: ' + HINOX_NECKLACES[h.completion_hash];
+    if (h.display_name === 'Enemy_Giant_Bone_AllDay') h.display_name = 'Stalnox';   // (the one out by day too had no name)
+  }
+  const at = p => ({ x: p[0], y: p[1], z: p[2] });
+  data.stables = MAP_EXTRAS.stables.map(p => ({ display_name: p[3], position: at(p) }));
+  data.goddess_statues = MAP_EXTRAS.goddess_statues.map(p => ({ display_name: 'Goddess Statue', subtitle: p[3], position: at(p) }));
+  data.cooking_pots = MAP_EXTRAS.cooking_pots.map(p => ({ display_name: 'Cooking Pot', position: at(p) }));
 }
 
 // ---------- stacked markers ----------
@@ -523,10 +580,13 @@ function render() {
     const list = state.data[cat.data] || [];
     const flags = done[cat.key] || [];
     const found = foundAll[cat.key] || [];
+    // the 13th memory's spot is shown once the twelve photos' memories are recalled (no spoiler before)
+    const twelve = cat.key === 'memory' && list.every((o, i) => o.last || flags[i]);
     list.forEach((o, i) => {
+      if (o.last && !twelve && !flags[i]) return;
       const isDone = !!flags[i];
       const isFound = !isDone && !!found[i];
-      const hidden = state.mystery && !isDone && !isFound;
+      const hidden = state.mystery && !cat.service && !isDone && !isFound;
       if (hidden ? unkOff : catOff) return;
       if (state.mode === 'missing' && isDone) return;
       if (state.mode === 'done' && !isDone) return;
@@ -539,7 +599,8 @@ function render() {
         : { icon: `<img src="${iconSrc(cat.icon)}" alt="">`, name: objName(cat, o), st: cat.track === false ? '' : isDone ? 'yes' : isFound ? 'found' : 'no',
             body: () => popupRows(cat, o, isDone, isFound), kind: SINGULAR[cat.key] || cat.label, note: stackNote(o) });
       ms.push(m);
-      const path = o.path && (o.path.flowers ? o.path.flowers.map(f => f.position) : o.path.start && [o.path.start, o.path.end]);
+      const path = o.path && (o.path.flowers ? o.path.flowers.map(f => f.position) : o.path.loop ? o.path.loop.map(f => f.position)
+        : o.path.start && [o.path.start, o.path.end]);
       if (path && !isDone && !hidden) {
         pathLayer.addLayer(L.polyline(path.map(toLatLng), { color: cat.key === 'carry_korok' ? '#e3c27a' : '#6fd3c2', weight: 2, opacity: 0.8, dashArray: '4 4', interactive: false }));
         if (o.path.flowers) for (const f of path) pathLayer.addLayer(L.circleMarker(toLatLng(f), { radius: 2.5, color: '#f5a3d0', weight: 1, fillOpacity: 1, interactive: false }));
@@ -645,6 +706,7 @@ function renderLegend() {
     const found = (state.progress && state.progress.found) || {};
     let left = 0;
     for (const cat of CATS) {
+      if (cat.service) continue;
       const d = done[cat.key] || [], f = found[cat.key] || [];
       (state.data[cat.data] || []).forEach((o, i) => { if (!d[i] && !f[i]) left++; });
     }
@@ -798,12 +860,28 @@ function renderQuests() {
   el.innerHTML = shown ? html : `<div class="empty">${esc(q ? t('quests.noneSearch') : t('quests.none'))}</div>`;
 }
 
+// Hidden goals (this fork, fork_quests.py): where a quest that only pins its giver really wants you to go. Off by
+// default (spoilers); a violet ? while the quest is active.
+function hiddenGoals(x) {
+  const s = qStep(x, rawStatus(x)[3]);
+  return [...((s && s.hidden) || []), ...(x.hidden || [])];
+}
 function renderQuestTargets(focusId) {
   questLayer.clearLayers();
   if (!state.quests || !state.progress) return;
   for (const x of state.quests) {
     const [st, step] = qStatus(x);
     const focus = x.id === focusId;
+    if (st === 'active' && state.qhidden) {
+      for (const p of hiddenGoals(x)) {
+        if (layerOf(p[1]) !== state.layer) continue;
+        const m = L.marker(ptLatLng(p), { icon: L.divIcon({ className: 'hmk', html: '?', iconSize: [24, 24] }), zIndexOffset: 950 });
+        stackable(m, { icon: '<b class="h">?</b>', name: x.name, st: '', body: () => `<div class="row">Hidden goal of an active quest</div>
+          <div class="row">The quest's own marker only points to who to report to; this is where the game sets the quest's
+          progress when you get there.</div>` });
+        questLayer.addLayer(m);
+      }
+    }
     if (st === 'active' && (state.qtargets || focus)) {
       for (const p of targetPoints(x)) {
         if (layerOf(p[1]) !== state.layer) continue;
@@ -1114,6 +1192,8 @@ $('#qtargets').checked = state.qtargets;
 $('#qtargets').onchange = e => { state.qtargets = e.target.checked; store.set('qtargets', state.qtargets); renderQuestTargets(); };
 $('#qstarts').checked = state.qstarts;
 $('#qstarts').onchange = e => { state.qstarts = e.target.checked; store.set('qstarts', state.qstarts); renderQuestTargets(); };
+$('#qhidden').checked = state.qhidden;
+$('#qhidden').onchange = e => { state.qhidden = e.target.checked; store.set('qhidden', state.qhidden); renderQuestTargets(); };
 $('#all-on').onclick = () => { state.off.clear(); store.set('off', []); renderLegend(); render(); };
 $('#all-off').onclick = () => { LEGEND.forEach(c => state.off.add(c.key)); state.off.add(UNK); store.set('off', [...state.off]); renderLegend(); render(); };
 $('#panel-toggle').onclick = () => document.body.classList.toggle('panel-open');
@@ -1469,6 +1549,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && isMini()) setMini(f
     if (!st.ready) { setStatus(t('status.setup')); await openSetup(true); return; }
     await setupBaseMaps();
     state.data = await getJSON('/data/map_data.json');
+    addMapExtras(state.data);
     try { state.quests = (await getJSON('/data/quests.json')).quests; } catch { state.quests = null; }
     try { const o = await getJSON('/data/outfits.json'); state.outfits = o.sets; state.outfitStamp = o.built || 0; } catch { state.outfits = null; }
     setTab(state.tab);

@@ -1,5 +1,27 @@
 # BotW Progress Map
 
+> **About this fork:** this is a personal fork of [phatnguyen-v1/botw-progress](https://github.com/phatnguyen-v1/botw-progress)
+> (v0.4.1) with a few extras, all read from your own game files like the rest of the map:
+>
+> - **Chest hints:** how each treasure/armor chest is hidden (buried, frozen in ice, behind a cracked wall, under rocks, ...)
+> - **Shrine hints:** what keeps a shrine hidden or sealed (its shrine quest, a nearby spring, ice, ...)
+> - **Hinox necklaces:** the weapons hanging on each Hinox's necklace
+> - **Services layer:** Stables, Goddess Statues, cooking pots, the **Ancient Tech Labs** and **Malanya**, the Horse God
+>   (not tracked, never shown as `?`)
+> - **Captured Memories:** the spots on the map, with their album photo, and whether you've recalled them
+>   (`IsPlayed_Demo126_0` ... `138`). The 13th spot only shows up once the twelve are recalled.
+> - **Zora Stone Monuments:** the 10 monuments of the Zora's Domain side quest, numbered, and whether you've read each
+>   one (`ZoraRelief_Check_NN`)
+> - **Korok paths:** besides races and flower trails, the loop a moving light flies is drawn too (its rail)
+> - **Hidden quest goals** (Quests tab, off by default: spoilers): some quests only pin the person to report to, like the
+>   riddle of *Misko, the Great Bandit*. A violet `?` shows where the game sets the quest's progress when you get there.
+> - **One more zoom level** (max zoom 4)
+>
+> The new layers are in `fork_extras.py` and `fork_quests.py`; the map data is rebuilt once on the first start
+> (`DATA_VERSION` 8).
+>
+> Everything else is the original app; all credit for it goes to its developer.
+
 [![Sponsor](https://img.shields.io/badge/Sponsor-%E2%9D%A4-db61a2?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/phatnguyen-v1)
 
 ![The map around Kakariko: what's still missing, with a shrine's name and trial](docs/screenshots/map.webp)

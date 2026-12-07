@@ -86,8 +86,9 @@ def static_doc(rf):
     return gamefiles.byml(rf.pack('Pack/Bootup.pack', dlc=False)['Map/MainField/Static.smubin'])
 
 
-def placed_actors(rf, log=print):
-    """Every actor placed in the 80 MainField sections. The DLC's copies of a section win over the base game's."""
+def placed_actors(rf, log=print, rails=None):
+    """Every actor placed in the 80 MainField sections. The DLC's copies of a section win over the base game's.
+    `rails`: a dict to fill with the sections' rails by HashId (the paths moving things follow)."""
     titlebg = rf.pack('Pack/TitleBG.pack', dlc=False)
     aoc = rf.pack('Pack/AocMainField.pack') if rf.exists('Pack/AocMainField.pack') else {}
     objs = []
@@ -106,8 +107,12 @@ def placed_actors(rf, log=print):
                     data = rf.read(rel, dlc=False)
                 else:
                     continue
-                for o in gamefiles.byml(data).get('Objs', []):
+                doc = gamefiles.byml(data)
+                for o in doc.get('Objs', []):
                     objs.append(o)
+                if rails is not None:
+                    for r in doc.get('Rails', []) or ():
+                        rails.setdefault(r.get('HashId'), r)
         log(f'map data: section {c} read')
     return objs
 
@@ -155,10 +160,37 @@ def _dist(a, b):
     return sum((a[i] - b[i]) ** 2 for i in range(3)) ** 0.5
 
 
+def rail_points(rail, per=8):
+    """Points along a rail: straight between its points, or sampled along the curve of a Bezier rail (each point
+    has two control points, relative to it: [0] towards the previous point, [1] towards the next)."""
+    pts = rail.get('RailPoints') or []
+    if len(pts) < 2:
+        return None
+    closed = rail.get('IsClosed')
+    out = []
+    n = len(pts) if closed else len(pts) - 1
+    for i in range(n):
+        a, b = pts[i], pts[(i + 1) % len(pts)]
+        p0, p3 = a['Translate'], b['Translate']
+        if rail.get('RailType') == 'Bezier' and a.get('ControlPoints') and b.get('ControlPoints'):
+            p1 = [p0[j] + a['ControlPoints'][1][j] for j in range(3)]
+            p2 = [p3[j] + b['ControlPoints'][0][j] for j in range(3)]
+            for k in range(per):
+                t = k / per
+                u = 1 - t
+                out.append([u * u * u * p0[j] + 3 * u * u * t * p1[j] + 3 * u * t * t * p2[j] + t * t * t * p3[j]
+                            for j in range(3)])
+        else:
+            out.append(list(p0))
+    out.append(list(pts[0]['Translate'] if closed else pts[-1]['Translate']))
+    return [pos(q) for q in out]
+
+
 class KorokPuzzles:
     """The puzzle of each hidden Korok, from the placed actors: `puzzles(korok actor)` -> (type or None, path)."""
 
-    def __init__(self, objs):
+    def __init__(self, objs, rails=None):
+        self.rails = rails or {}
         self.by_hash = {}
         self.into = {}   # HashId -> [(actor linking to it, link name)]
         self.grid = {}   # 50 m cells of the NEARBY actors
@@ -222,7 +254,10 @@ class KorokPuzzles:
         if p.get('IsHiddenKorokLiftAppear'):
             return 'Lift the rock', None
         if p.get('IsInvisibleKorok') and k.get('LinksToRail'):
-            return 'Moving light', None   # an invisible Korok running along a rail, leaving sparkles
+            # an invisible Korok running along a rail, leaving sparkles: the rail is the loop it flies
+            rail = self.rails.get(k['LinksToRail'][0].get('DestUnitHashId'))
+            loop = rail_points(rail) if rail else None
+            return 'Moving light', loop and {'loop': [{'position': q} for q in loop]}
         actors, watched = self.sources(k['HashId'])
         names = {base(o['UnitConfigName']) for o in actors} | watched
         kind = next((ty for prefix, ty in SOURCE_TYPES if any(n.startswith(prefix) for n in names)), None)
@@ -267,7 +302,8 @@ def build(extracted, out=OUT, lang='USen', log=print):
     flags = game_flags(rf)
     log(f'map data: {len(flags)} save flags')
     static = static_doc(rf)
-    objs = placed_actors(rf, log)
+    rails = {}
+    objs = placed_actors(rf, log, rails=rails)
     log(f'map data: {len(objs)} placed actors')
 
     def flag(name):
@@ -330,7 +366,7 @@ def build(extracted, out=OUT, lang='USen', log=print):
     data['towers'].sort(key=lambda o: o['internal_name'])
 
     # ---- Korok seeds: Static.smubin's KorokLocation list, with the hidden Korok's save flag
-    puzzles = KorokPuzzles(objs)
+    puzzles = KorokPuzzles(objs, rails)
     by_hash = puzzles.by_hash
     for k in static.get('KorokLocation', []):
         f = k.get('Flag')
@@ -387,6 +423,8 @@ def build(extracted, out=OUT, lang='USen', log=print):
                 data['great_fairies'].append({'display_name': 'Great Fairy', 'position': pos(o['Translate'])})
 
     data = {k: [o for o in v if o.get('completion_hash') is not None or k == 'lynels'] for k, v in data.items()}
+    import fork_extras   # this fork's layers: Captured Memories, Zora Stone Monuments, Tech Labs, Malanya
+    data.update(fork_extras.build(rf, objs, static, text, flags, out, log))
     data['meta'] = {'lang': lang}
     write(data, out)
     summary = ', '.join(f'{k} {len(v)}' for k, v in data.items() if k != 'meta')

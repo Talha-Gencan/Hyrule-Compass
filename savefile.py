@@ -26,6 +26,11 @@ CATEGORIES = {
     'lynel':          ('lynels', 'none'),     # not tracked: Lynels come back after a Blood Moon
     'armor_chest':    ('armor_chests', 'nonzero'),
     'treasure_chest': ('treasure_chests', 'nonzero'),
+    # this fork's layers (fork_extras.py)
+    'memory':         ('memories', 'nonzero'),        # IsPlayed_Demo126_0 ... 138: the memory was recalled
+    'zora_monument':  ('zora_monuments', 'nonzero'),  # ZoraRelief_Check_NN: the monument was read
+    'tech_lab':       ('tech_labs', 'none'),
+    'horse_god':      ('horse_gods', 'none'),
 }
 
 

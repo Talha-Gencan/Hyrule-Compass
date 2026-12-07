@@ -88,6 +88,11 @@ def build(extracted, out=OUT, lang='USen', log=print, objs=None):
             'steps': steps,
         })
     quests.sort(key=lambda x: (ORDER.get(x['category'], 9), x['sort']))
+    try:   # this fork: where some side and shrine quests really want you to go (spoilers: off unless asked for)
+        import fork_quests
+        fork_quests.add_hidden_goals(quests, objs)
+    except Exception as e:
+        log(f'hidden quest goals skipped: {e}')
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     tmp = out.with_suffix('.part')

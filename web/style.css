@@ -371,3 +371,11 @@ body.mini .mini-back { display: grid; }
   background: radial-gradient(circle at 50% 45%, #313b44, #1c2329 72%); border: 1px solid var(--line); }
 .opop { display: flex; gap: 10px; align-items: center; }
 .opop .pimg { width: 56px; height: 56px; object-fit: contain; flex: none; }
+
+/* this fork: hidden quest goals (violet ?), the album photo in a memory's popup */
+.dot.violet { background: #8e5cf0; }
+.hmk { width: 24px !important; height: 24px !important; margin: -12px 0 0 -12px !important; border-radius: 50%;
+  background: #8e5cf0; color: #fff; font: 700 15px/24px system-ui, sans-serif; text-align: center;
+  box-shadow: 0 0 0 2px rgba(0,0,0,.5); }
+.stack .si .h { background: #8e5cf0; color: #fff; }
+.pop img.memphoto { display: block; width: 240px; max-width: 100%; border-radius: 4px; margin-top: 2px; }
