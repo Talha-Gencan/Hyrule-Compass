@@ -1,5 +1,7 @@
 # BotW Progress Map
 
+> **[⬇ Download BotWProgressMap-talha.exe](../../releases/latest)** (Windows)
+>
 > **About this fork:** this is a personal fork of [phatnguyen-v1/botw-progress](https://github.com/phatnguyen-v1/botw-progress)
 > (v0.4.1) with a few extras, all read from your own game files like the rest of the map:
 >
@@ -77,9 +79,9 @@ It's the sister app of [TotK Progress Map](https://github.com/phatnguyen-v1/totk
 You need Savage Wind set up with your game files (game version 1.9.0, with or without the DLC). The app builds
 its map, collectibles and quests from those files.
 
-1. Download `BotWProgressMap.exe` from [Releases](../../releases/latest), put it anywhere and double-click it
+1. Download `BotWProgressMap-talha.exe` from [Releases](../../releases/latest), put it anywhere and double-click it
    (Windows may say the app is unrecognized: *More info* → *Run anyway*; the exe isn't code-signed). On Linux
-   (also a Steam Deck in Desktop Mode): `BotWProgressMap-linux-x86_64`, `chmod +x` it and run it; the map opens in
+   (also a Steam Deck in Desktop Mode): this fork has no Linux build, run it from source (see below); the map opens in
    your browser. Or run it from source, see below.
 2. The setup page opens. Pick your Savage Wind folder: the one with `savagewind.exe`, or its data folder (the one
    with `extracted` and `save`, e.g. the `SAVAGEWIND_DATA_ROOT` you set). The app looks on your drives and usually
