@@ -379,3 +379,24 @@ body.mini .mini-back { display: grid; }
   box-shadow: 0 0 0 2px rgba(0,0,0,.5); }
 .stack .si .h { background: #8e5cf0; color: #fff; }
 .pop img.memphoto { display: block; width: 240px; max-width: 100%; border-radius: 4px; margin-top: 2px; }
+
+/* this fork: the target (a line from Link, a ring, and the arrow at the top, over the game in the mini map too) */
+.target-hud { position: absolute; z-index: 850; top: 62px; left: 50%; transform: translateX(-50%); display: flex;
+  align-items: center; gap: 8px; padding: 5px 8px 5px 10px; border-radius: 999px; background: rgba(20, 18, 14, .88);
+  border: 1px solid #ffd23f; color: #f3ecd8; box-shadow: 0 2px 10px rgba(0,0,0,.5); max-width: calc(100% - 110px); }
+.target-hud[hidden] { display: none; }
+.target-hud svg { flex: none; transition: transform .25s linear; }
+.target-hud .tt { line-height: 1.15; min-width: 0; }
+.target-hud b { font-size: 15px; color: #ffd23f; }
+.target-hud #target-dy { font-size: 12px; opacity: .85; }
+.target-hud #target-name { font-size: 12px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.target-hud button { flex: none; background: none; border: 0; color: #f3ecd8; font-size: 14px; cursor: pointer; padding: 2px 4px; }
+.target-hud button:hover { color: #ffd23f; }
+body.mini .target-hud { top: 6px; padding: 3px 6px 3px 8px; max-width: calc(100% - 60px); }
+body.mini .target-hud svg { width: 26px; height: 26px; }
+.tgt i { display: block; width: 34px; height: 34px; border-radius: 50%; border: 3px solid #ffd23f; box-sizing: border-box;
+  box-shadow: 0 0 0 2px rgba(0,0,0,.5), 0 0 12px #ffd23f; animation: tgtpulse 1.4s ease-in-out infinite; }
+@keyframes tgtpulse { 50% { transform: scale(.7); opacity: .6; } }
+.pop + .tgt-btn, .tgt-btn { display: block; margin: 6px 0 0; padding: 3px 9px; border-radius: 999px; border: 1px solid #ffd23f;
+  background: transparent; color: #ffd23f; font: inherit; font-size: 12px; cursor: pointer; }
+.tgt-btn:hover { background: #ffd23f; color: #1a1400; }

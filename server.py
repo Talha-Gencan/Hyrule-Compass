@@ -1038,11 +1038,25 @@ class Game:
             # its own process (no console window for a .cmd): closing the map leaves the game running
             kw = {'creationflags': subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS} if WINDOWS                 else {'start_new_session': True}
             print(f'Starting {exe} with SAVAGEWIND_CONTROL={state.live.port}')
+            # this fork: the frozen app's DLL folder (the onefile _MEI temp folder, set with SetDllDirectory) is
+            # inherited by the game, which then loads DLLs from it and keeps them open: closing the map while the
+            # game runs gave "Failed to remove temporary directory". The game starts without it.
+            meipass = getattr(sys, '_MEIPASS', None)
+            if meipass:
+                env['PATH'] = os.pathsep.join(d for d in env.get('PATH', '').split(os.pathsep)
+                                             if d and os.path.normcase(os.path.abspath(d)) != os.path.normcase(meipass))
+            reset_dll_dir = WINDOWS and meipass
+            if reset_dll_dir:
+                import ctypes
+                ctypes.windll.kernel32.SetDllDirectoryW(None)
             try:
                 cls.proc = subprocess.Popen(cmd, cwd=str(exe.parent), env=env, stdin=subprocess.DEVNULL,
                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **kw)
             except OSError as e:
                 raise ValueError(f'Could not start {exe.name}: {e}')
+            finally:
+                if reset_dll_dir:
+                    ctypes.windll.kernel32.SetDllDirectoryW(meipass)
         return cls.status(state)
 
 

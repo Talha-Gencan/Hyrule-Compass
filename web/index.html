@@ -103,6 +103,11 @@
   <button id="panel-toggle" class="panel-toggle" aria-label="Toggle panel" data-i18n-aria-label="panel.toggle">☰</button>
   <div id="panel-scrim" class="panel-scrim"></div>
   <div id="map"></div>
+  <div id="target-hud" class="target-hud" hidden>
+    <svg id="target-arrow" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M12 2l7 18-7-4-7 4z" fill="#ffd23f" stroke="#2a2100" stroke-width="1.2" stroke-linejoin="round"/></svg>
+    <div class="tt"><b id="target-dist"></b> <span id="target-dy"></span><div id="target-name"></div></div>
+    <button id="target-clear" title="Clear the target" aria-label="Clear the target">✕</button>
+  </div>
 </main>
 
 <div id="setup" class="setup" hidden>

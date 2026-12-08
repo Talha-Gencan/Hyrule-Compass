@@ -624,6 +624,7 @@ function playerPopup(p) {
     ${when ? `<div class="row">${esc(t('player.saved', { when }))}</div>` : ''}<div class="row">x ${Math.round(p.x)} · y ${Math.round(p.y)} · z ${Math.round(p.z)}</div></div>`;
 }
 function renderPlayer() {
+  renderTarget();
   const p = playerPos();
   $('#find-link').hidden = !p;
   const key = p && layerOf(p.y) === state.layer ? (state.live ? 'live' : 'saved') : '';
@@ -1500,6 +1501,70 @@ $('#quit').onclick = async () => {
   try { await post('/api/quit'); } catch {}
   document.body.insertAdjacentHTML('beforeend', `<div class="bye"><div><h2>${esc(t('bye.title'))}</h2><p>${esc(t('bye.text'))}</p></div></div>`);
 };
+
+// ---------- Target (this fork): pick any place (a popup's "Set as target", or a right-click on the map) and a
+// line on the map plus an arrow at the top (also over the game in the mini map) show the way and the distance from
+// Link. While the game is live the arrow turns with the camera: straight up means straight ahead. Reached (within
+// TARGET_REACHED m): gone, with a note.
+const TARGET_REACHED = 15;
+const targetLayer = L.layerGroup().addTo(map);
+state.target = store.get('target', null);
+const fromLatLng = ll => ({ x: (ll.lng - SIZE / 2) * 8, z: (-ll.lat - SIZE / 2) * 8 });
+function setTarget(t) {
+  state.target = t;
+  store.set('target', t);
+  map.closePopup();
+  renderTarget();
+}
+function renderTarget() {
+  targetLayer.clearLayers();
+  const hud = $('#target-hud');
+  const tg = state.target;
+  if (!tg) { hud.hidden = true; return; }
+  const p = playerPos();
+  const ring = L.marker(toLatLng(tg), { icon: L.divIcon({ className: 'tgt', html: '<i></i>', iconSize: [34, 34] }),
+    zIndexOffset: 9000, keyboard: false, interactive: false });
+  targetLayer.addLayer(ring);
+  hud.hidden = false;
+  $('#target-name').textContent = tg.name || 'Target';
+  if (!p) { $('#target-dist').textContent = ''; $('#target-arrow').style.transform = ''; return; }
+  targetLayer.addLayer(L.polyline([toLatLng(p), toLatLng(tg)], { color: '#ffd23f', weight: 3, opacity: .9, dashArray: '8 7', interactive: false }));
+  const dx = tg.x - p.x, dz = tg.z - p.z, d = Math.hypot(dx, dz);
+  if (state.live && d < TARGET_REACHED) { toast(`Arrived: ${tg.name || 'target'}`); setTarget(null); return; }
+  const bearing = Math.atan2(dx, -dz) * 180 / Math.PI;          // clockwise from north (-z)
+  const live = state.live && typeof p.heading === 'number';
+  const turn = live ? bearing - p.heading : bearing;
+  $('#target-arrow').style.transform = `rotate(${turn}deg)`;
+  $('#target-dist').textContent = d >= 1000 ? `${(d / 1000).toFixed(1)} km` : `${Math.round(d)} m`;
+  const dy = (tg.y != null && p.y != null) ? Math.round(tg.y - p.y) : 0;
+  $('#target-dy').textContent = Math.abs(dy) >= 15 ? (dy > 0 ? `▲ ${dy} m` : `▼ ${-dy} m`) : '';
+  hud.title = live ? 'The arrow turns with the camera: straight up is straight ahead' : 'The arrow points on the map (north is up)';
+}
+$('#target-clear').onclick = () => setTarget(null);
+// "Set as target" in every popup except Link's own
+map.on('popupopen', e => {
+  const el = e.popup.getElement && e.popup.getElement();
+  const box = el && el.querySelector('.leaflet-popup-content');
+  if (!box || box.querySelector('.tgt-btn') || (playerMarker && e.popup._source === playerMarker)) return;
+  const h = box.querySelector('h3');
+  if (h && h.textContent === t('link')) return;
+  const ll = e.popup.getLatLng();
+  const b = document.createElement('button');
+  b.className = 'tgt-btn'; b.textContent = '⌖ Set as target';
+  b.onclick = ev => {
+    ev.stopPropagation();
+    const g = fromLatLng(ll), y = e.popup._tgtY;
+    setTarget({ x: g.x, z: g.z, y: y != null ? y : null, name: h ? h.textContent.replace(/^\d+\.\s*/, '') : 'Target' });
+  };
+  box.appendChild(b);
+  e.popup._updateLayout(); e.popup._updatePosition(); e.popup._adjustPan && e.popup._adjustPan();   // not update(): it redraws the content
+});
+// right-click anywhere: a target right there
+map.on('contextmenu', e => {
+  const g = fromLatLng(e.latlng);
+  setTarget({ x: g.x, z: g.z, y: null, name: 'Marked spot' });
+});
+renderTarget();
 
 // ---------- Mini map (#5, app window only): the window shrinks to a corner of the screen and stays on top of the
 // game (server.Ui.set_view: size, place, on top), showing only the map following Link and the zoom buttons. Back to
